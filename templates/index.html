@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FactChecker AI - Scientific Fact Verification</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .loading-pulse {
+            animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        .decision-true { color: #10b981; }
+        .decision-false { color: #ef4444; }
+        .decision-inconclusive { color: #f59e0b; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-blue-600 to-blue-800 text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <h1 class="text-4xl font-bold text-center">🔬 FactChecker AI</h1>
+            <p class="text-center mt-2 text-blue-100">Multi-Agent Scientific Fact Verification System</p>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-8 max-w-7xl">
+
+        <!-- Input Section -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h2 class="text-2xl font-semibold mb-4 text-gray-800">Enter a Fact to Check</h2>
+            <div class="flex gap-4">
+                <input
+                    type="text"
+                    id="factInput"
+                    placeholder="e.g., Do tomatoes contain antioxidants?"
+                    class="flex-1 px-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    onkeypress="if(event.key === 'Enter') checkFact()"
+                />
+                <button
+                    onclick="checkFact()"
+                    id="checkButton"
+                    class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-8 py-3 rounded-lg transition duration-200 shadow-md hover:shadow-lg"
+                >
+                    Check the Fact!
+                </button>
+            </div>
+            <div id="errorMessage" class="hidden mt-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg"></div>
+        </div>
+
+        <!-- Loading Indicator -->
+        <div id="loadingIndicator" class="hidden bg-white rounded-lg shadow-md p-8 mb-8">
+            <div class="flex items-center justify-center">
+                <div class="loading-pulse text-center">
+                    <div class="inline-block h-12 w-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                    <p class="mt-4 text-gray-600 font-medium">Analyzing fact with AI agents...</p>
+                    <p class="text-sm text-gray-500 mt-2">This may take a few seconds</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden">
+
+            <!-- Query Display -->
+            <div class="bg-blue-50 rounded-lg p-6 mb-6 border border-blue-200">
+                <h3 class="text-lg font-semibold text-gray-700 mb-2">Statement Being Verified:</h3>
+                <p id="queryDisplay" class="text-xl text-gray-900 font-medium"></p>
+            </div>
+
+            <!-- Three Column Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+
+                <!-- Agree Agent Column -->
+                <div class="bg-white rounded-lg shadow-md p-6 border-t-4 border-green-500">
+                    <h3 class="text-xl font-bold text-green-700 mb-4 flex items-center">
+                        <span class="mr-2">✅</span> Supporting Evidence
+                    </h3>
+                    <div id="agreeResult" class="text-gray-700">
+                        <p class="mb-4" id="agreeSummary"></p>
+                        <div id="agreeEvidence" class="mb-4"></div>
+                        <div id="agreeSources"></div>
+                        <div id="agreeImages"></div>
+                    </div>
+                </div>
+
+                <!-- Opposite Agent Column -->
+                <div class="bg-white rounded-lg shadow-md p-6 border-t-4 border-red-500">
+                    <h3 class="text-xl font-bold text-red-700 mb-4 flex items-center">
+                        <span class="mr-2">❌</span> Contradicting Evidence
+                    </h3>
+                    <div id="oppositeResult" class="text-gray-700">
+                        <p class="mb-4" id="oppositeSummary"></p>
+                        <div id="oppositeEvidence" class="mb-4"></div>
+                        <div id="oppositeSources"></div>
+                        <div id="oppositeImages"></div>
+                    </div>
+                </div>
+
+                <!-- Judge Agent Column -->
+                <div class="bg-white rounded-lg shadow-md p-6 border-t-4 border-blue-500">
+                    <h3 class="text-xl font-bold text-blue-700 mb-4 flex items-center">
+                        <span class="mr-2">⚖️</span> Final Verdict
+                    </h3>
+                    <div id="judgeResult" class="text-gray-700">
+                        <div id="judgeDecision" class="mb-4"></div>
+                        <div id="judgeConfidence" class="mb-4"></div>
+                        <p id="judgeReasoning" class="mb-4"></p>
+                        <div id="judgeSummary"></div>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="container mx-auto px-4 text-center">
+            <p>&copy; 2025 FactChecker AI - Powered by LangGraph & GPT-4o-mini</p>
+            <p class="text-sm text-gray-400 mt-2">Multi-Agent System for Scientific Fact Verification</p>
+        </div>
+    </footer>
+
+    <script>
+        async function checkFact() {
+            const input = document.getElementById('factInput');
+            const query = input.value.trim();
+
+            if (!query) {
+                showError('Please enter a fact to check');
+                return;
+            }
+
+            // Hide previous results and errors
+            hideError();
+            document.getElementById('resultsSection').classList.add('hidden');
+
+            // Show loading
+            document.getElementById('loadingIndicator').classList.remove('hidden');
+            document.getElementById('checkButton').disabled = true;
+
+            try {
+                const response = await fetch('/api/check-fact', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ query })
+                });
+
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || 'Unknown error occurred');
+                }
+
+                displayResults(data);
+
+            } catch (error) {
+                showError(`Error: ${error.message}`);
+            } finally {
+                document.getElementById('loadingIndicator').classList.add('hidden');
+                document.getElementById('checkButton').disabled = false;
+            }
+        }
+
+        function displayResults(data) {
+            // Display query
+            document.getElementById('queryDisplay').textContent = data.query;
+
+            // Display Agree Agent results
+            displayAgentResults('agree', data.agree_result);
+
+            // Display Opposite Agent results
+            displayAgentResults('opposite', data.opposite_result);
+
+            // Display Judge results
+            displayJudgeResults(data.judge_result);
+
+            // Show results section
+            document.getElementById('resultsSection').classList.remove('hidden');
+
+            // Scroll to results
+            document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function displayAgentResults(agentType, result) {
+            const prefix = agentType;
+
+            // Summary
+            document.getElementById(`${prefix}Summary`).textContent =
+                result.summary || 'No summary available';
+
+            // Evidence list
+            const evidenceDiv = document.getElementById(`${prefix}Evidence`);
+            if (result.evidence_list && result.evidence_list.length > 0) {
+                evidenceDiv.innerHTML = '<p class="font-semibold text-sm text-gray-600 mb-2">Evidence Points:</p>' +
+                    '<ul class="list-disc list-inside space-y-1 text-sm">' +
+                    result.evidence_list.map(ev => `<li>${ev}</li>`).join('') +
+                    '</ul>';
+            } else {
+                evidenceDiv.innerHTML = '';
+            }
+
+            // Sources
+            const sourcesDiv = document.getElementById(`${prefix}Sources`);
+            if (result.sources && result.sources.length > 0) {
+                sourcesDiv.innerHTML = '<p class="font-semibold text-sm text-gray-600 mt-4 mb-2">Sources:</p>' +
+                    '<ul class="space-y-1 text-xs">' +
+                    result.sources.map(src =>
+                        `<li><a href="${src}" target="_blank" class="text-blue-600 hover:underline break-all">${src}</a></li>`
+                    ).join('') +
+                    '</ul>';
+            } else {
+                sourcesDiv.innerHTML = '<p class="text-sm text-gray-500 mt-4">No sources provided</p>';
+            }
+
+            // Images (if any)
+            const imagesDiv = document.getElementById(`${prefix}Images`);
+            if (result.images && result.images.length > 0) {
+                imagesDiv.innerHTML = result.images.map(img =>
+                    `<div class="mt-4">
+                        <img src="${img.url}" alt="${img.caption}" class="w-full rounded border">
+                        <p class="text-xs text-gray-600 mt-1">${img.caption}</p>
+                    </div>`
+                ).join('');
+            }
+        }
+
+        function displayJudgeResults(result) {
+            // Decision
+            const decision = result.decision || 'UNKNOWN';
+            let decisionClass = 'decision-inconclusive';
+            let decisionEmoji = '⚪';
+
+            if (decision === 'TRUE') {
+                decisionClass = 'decision-true';
+                decisionEmoji = '✅';
+            } else if (decision === 'FALSE') {
+                decisionClass = 'decision-false';
+                decisionEmoji = '❌';
+            }
+
+            document.getElementById('judgeDecision').innerHTML =
+                `<div class="text-3xl font-bold ${decisionClass}">${decisionEmoji} ${decision}</div>`;
+
+            // Confidence
+            const confidence = (result.confidence || 0) * 100;
+            document.getElementById('judgeConfidence').innerHTML =
+                `<div class="text-sm text-gray-600">
+                    <span class="font-semibold">Confidence:</span>
+                    <span class="font-bold">${confidence.toFixed(0)}%</span>
+                    <div class="w-full bg-gray-200 rounded-full h-2 mt-2">
+                        <div class="bg-blue-600 h-2 rounded-full" style="width: ${confidence}%"></div>
+                    </div>
+                </div>`;
+
+            // Reasoning
+            document.getElementById('judgeReasoning').innerHTML =
+                `<p class="text-sm"><span class="font-semibold">Reasoning:</span> ${result.reasoning || 'No reasoning provided'}</p>`;
+
+            // Summary
+            document.getElementById('judgeSummary').innerHTML =
+                `<div class="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
+                    <p class="text-sm font-medium text-blue-900">${result.final_summary || 'Analysis complete.'}</p>
+                </div>`;
+        }
+
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMessage');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+        }
+
+        function hideError() {
+            document.getElementById('errorMessage').classList.add('hidden');
+        }
+    </script>
+
+</body>
+</html>
